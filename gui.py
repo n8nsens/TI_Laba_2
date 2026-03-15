@@ -1,11 +1,14 @@
 import tkinter as tk
 from tkinter import filedialog, messagebox
+from algorithm import encrypt_decrypt
+import os
 
 BG_COLOR = "#FFC0CB"      
 BTN_COLOR = "#FF738b"     
 ENTRY_COLOR = "#FFD7DE"
 
 REGISTER_SIZE = 35 
+current_file_ext = ".bin"
 
 def validate_key(new_value):
     if new_value == "":
@@ -15,9 +18,11 @@ def validate_key(new_value):
     return False
 
 def open_file():
+    global current_file_ext
     path = filedialog.askopenfilename()
     if path:
         try:
+            current_file_ext = os.path.splitext(path)[1] or ".bin"
             with open(path, 'rb') as f:
                 data = f.read()
             binary_string = ''.join(format(byte, '08b') for byte in data)
@@ -49,7 +54,8 @@ def save_result():
         binary_data = binary_data[:len(binary_data) - (len(binary_data) % 8)]
 
     try:
-        path = filedialog.asksaveasfilename(defaultextension=".*")
+        path = filedialog.asksaveasfilename(defaultextension=current_file_ext, 
+                                             filetypes=[("All files", "*.*")])
         if path:
             byte_array = bytearray()
             for i in range(0, len(binary_data), 8):
@@ -73,21 +79,20 @@ def run_cipher(mode):
         messagebox.showwarning("Внимание", f"Ключ должен содержать ровно {REGISTER_SIZE} бит!")
         return
 
-    # !!! ЗДЕСЬ БУДЕТ ВЫЗОВ ТВОЕГО АЛГОРИТМА LFSR !!!
-    # заглушка:
-    res_bits = raw_bits
-    stream_bits = key_init * (len(raw_bits) // REGISTER_SIZE + 1)
-    stream_bits = stream_bits[:len(raw_bits)]
-    
-    text_key_stream.config(state='normal')
-    text_key_stream.delete('1.0', tk.END)
-    text_key_stream.insert('1.0', stream_bits)
-    text_key_stream.config(state='disabled')
-    
-    text_result.config(state='normal')
-    text_result.delete('1.0', tk.END)
-    text_result.insert('1.0', res_bits)
-    text_result.config(state='disabled')
+    try:
+        res_bits, stream_bits = encrypt_decrypt(raw_bits, key_init)
+        
+        text_key_stream.config(state='normal')
+        text_key_stream.delete('1.0', tk.END)
+        text_key_stream.insert('1.0', stream_bits)
+        text_key_stream.config(state='disabled')
+        
+        text_result.config(state='normal')
+        text_result.delete('1.0', tk.END)
+        text_result.insert('1.0', res_bits)
+        text_result.config(state='disabled')
+    except Exception as e:
+        messagebox.showerror("Ошибка", str(e))
 
 root = tk.Tk()
 root.title("LFSR Шифратор")
