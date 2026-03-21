@@ -10,6 +10,15 @@ ENTRY_COLOR = "#FFD7DE"
 REGISTER_SIZE = 35 
 current_file_ext = ".bin"
 
+full_source_bits = ""
+full_result_bits = ""
+full_stream_bits = ""
+
+def get_display_text(bits):
+    if len(bits) <= 400:
+        return bits
+    return bits[:200] + f"\n\n... [ ПРОПУЩЕНО {len(bits)-400} БИТ ] ...\n\n" + bits[-200:]
+
 def validate_key(new_value):
     if new_value == "":
         return True
@@ -18,39 +27,38 @@ def validate_key(new_value):
     return False
 
 def open_file():
-    global current_file_ext
+    global current_file_ext, full_source_bits
     path = filedialog.askopenfilename()
     if path:
         try:
             current_file_ext = os.path.splitext(path)[1] or ".bin"
             with open(path, 'rb') as f:
                 data = f.read()
-            binary_string = ''.join(format(byte, '08b') for byte in data)
             
+            full_source_bits = ''.join(format(byte, '08b') for byte in data)
+
             text_source.config(state='normal')
             text_source.delete('1.0', tk.END)
-            text_source.insert('1.0', binary_string)
+            text_source.insert('1.0', get_display_text(full_source_bits))
             text_source.config(state='disabled')
             
-            text_key_stream.config(state='normal')
-            text_key_stream.delete('1.0', tk.END)
-            text_key_stream.config(state='disabled')
-            
-            text_result.config(state='normal')
-            text_result.delete('1.0', tk.END)
-            text_result.config(state='disabled')
+            for t in [text_key_stream, text_result]:
+                t.config(state='normal')
+                t.delete('1.0', tk.END)
+                t.config(state='disabled')
             
         except Exception as e:
             messagebox.showerror("Ошибка", f"Не удалось прочитать файл: {e}")
 
 def save_result():
-    binary_data = text_result.get('1.0', tk.END).strip()
-    if not binary_data:
+    global full_result_bits
+    if not full_result_bits:
         messagebox.showwarning("Внимание", "Поле результата пусто!")
         return
+
+    binary_data = full_result_bits
     
     if len(binary_data) % 8 != 0:
-        messagebox.showwarning("Внимание", "Длина битовой строки не кратна 8. Файл может быть поврежден.")
         binary_data = binary_data[:len(binary_data) - (len(binary_data) % 8)]
 
     try:
@@ -69,10 +77,10 @@ def save_result():
         messagebox.showerror("Ошибка", f"Не удалось сохранить файл: {e}")
 
 def run_cipher(mode):
-    raw_bits = text_source.get('1.0', tk.END).strip()
+    global full_source_bits, full_result_bits, full_stream_bits
     key_init = key_var.get()
     
-    if not raw_bits:
+    if not full_source_bits:
         messagebox.showwarning("Внимание", "Сначала откройте файл!")
         return
     if len(key_init) != REGISTER_SIZE:
@@ -80,16 +88,16 @@ def run_cipher(mode):
         return
 
     try:
-        res_bits, stream_bits = encrypt_decrypt(raw_bits, key_init)
+        full_result_bits, full_stream_bits = encrypt_decrypt(full_source_bits, key_init)
         
         text_key_stream.config(state='normal')
         text_key_stream.delete('1.0', tk.END)
-        text_key_stream.insert('1.0', stream_bits)
+        text_key_stream.insert('1.0', get_display_text(full_stream_bits))
         text_key_stream.config(state='disabled')
         
         text_result.config(state='normal')
         text_result.delete('1.0', tk.END)
-        text_result.insert('1.0', res_bits)
+        text_result.insert('1.0', get_display_text(full_result_bits))
         text_result.config(state='disabled')
     except Exception as e:
         messagebox.showerror("Ошибка", str(e))
@@ -149,6 +157,7 @@ tk.Button(root, text="Дешифровать", font=FNT, command=lambda: run_cip
 tk.Button(root, text="Сохранить файл", font=FNT, command=save_result, bg=BTN_COLOR).place(x=400, y=490)
 tk.Button(root, text="Очистить", font=FNT, command=lambda: [
     key_var.set(""),
+    globals().update(full_source_bits="", full_result_bits="", full_stream_bits=""),
     text_source.config(state='normal'), text_source.delete('1.0', tk.END), text_source.config(state='disabled'),
     text_key_stream.config(state='normal'), text_key_stream.delete('1.0', tk.END), text_key_stream.config(state='disabled'),
     text_result.config(state='normal'), text_result.delete('1.0', tk.END), text_result.config(state='disabled')
